@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Mop CRM | Sistema Integral</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.4",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/",
+    "react/": "https://esm.sh/react@^19.2.4/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.563.0",
+    "recharts": "https://esm.sh/recharts@^3.7.0",
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@^2.94.0"
+  }
+}
+</script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // CONFIGURACIÓN SUPABASE
+        const supabaseUrl = 'https://cfvevtimiwqqzsdxlahs.supabase.co';
+        const supabaseAnonKey = 'sb_publishable_O3Bupmu8GlC7dTe6PPx97Q_858sBek2'; 
+        const _supabase = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+        const App = () => {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [activeTab, setActiveTab] = useState('clientes');
+            const [clients, setClients] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [search, setSearch] = useState("");
+            const [importing, setImporting] = useState(false);
+
+            // LOGIN ORIGINAL
+            const handleLogin = (e) => {
+                e.preventDefault();
+                setIsLoggedIn(true);
+            };
+
+            // CARGA DE DATOS
+            const fetchData = async () => {
+                setLoading(true);
+                const { data, error } = await _supabase
+                    .from('clients')
+                    .select('*')
+                    .order('NOMBRE CLIENTE', { ascending: true });
+                if (!error) setClients(data || []);
+                setLoading(false);
+            };
+
+            useEffect(() => {
+                if (isLoggedIn) fetchData();
+            }, [isLoggedIn]);
+
+            // TU FUNCIÓN DE IMPORTACIÓN
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                setImporting(true);
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: async (results) => {
+                        const { error } = await _supabase.from('clients').insert(results.data);
+                        if (error) alert("Error: " + error.message);
+                        else {
+                            alert("¡Clientes cargados con éxito!");
+                            fetchData();
+                        }
+                        setImporting(false);
+                    }
+                });
+            };
+
+            const filteredClients = clients.filter(c => 
+                String(c['NOMBRE CLIENTE'] || "").toLowerCase().includes(search.toLowerCase()) ||
+                String(c['Población'] || "").toLowerCase().includes(search.toLowerCase())
+            );
+
+            if (!isLoggedIn) {
+                return (
+                    <div className="h-screen flex items-center justify-center bg-slate-900 px-4">
+                        <form onSubmit={handleLogin} className="bg-white p-10 rounded-[40px] shadow-2xl w-full max-w-md border-t-8 border-blue-600">
+                            <h1 className="text-4xl font-black mb-2 italic tracking-tighter text-slate-900 text-center uppercase">NEW MOP</h1>
+                            <p className="text-slate-400 text-[10px] font-black mb-10 uppercase tracking-[0.4em] text-center">CRM SYSTEM</p>
+                            <input type="text" placeholder="Usuario" className="w-full p-4 mb-4 bg-slate-100 rounded-2xl outline-none font-bold" />
+                            <input type="password" placeholder="Contraseña" className="w-full p-4 mb-8 bg-slate-100 rounded-2xl outline-none font-bold" />
+                            <button className="w-full py-5 bg-blue-600 text-white rounded-[25px] font-black hover:bg-slate-800 transition-all uppercase tracking-widest">Entrar</button>
+                        </form>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="flex flex-col h-screen overflow-hidden">
+                    {/* TUS PESTAÑAS ORIGINALES */}
+                    <nav className="bg-white border-b border-slate-200 px-8 py-5 flex justify-between items-center shrink-0 shadow-sm">
+                        <div className="flex items-center gap-10">
+                            <h1 className="text-3xl font-black italic tracking-tighter text-slate-900 uppercase">NEW MOP</h1>
+                            <div className="flex gap-2">
+                                <button onClick={() => setActiveTab('dashboard')} className={`px-5 py-2 rounded-full font-black text-[10px] uppercase tracking-widest ${activeTab === 'dashboard' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-50'}`}>Dashboard</button>
+                                <button onClick={() => setActiveTab('clientes')} className={`px-5 py-2 rounded-full font-black text-[10px] uppercase tracking-widest ${activeTab === 'clientes' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-50'}`}>Clientes</button>
+                                <button onClick={() => setActiveTab('pedidos')} className={`px-5 py-2 rounded-full font-black text-[10px] uppercase tracking-widest ${activeTab === 'pedidos' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-50'}`}>Pedidos</button>
+                                <button onClick={() => setActiveTab('visitas')} className={`px-5 py-2 rounded-full font-black text-[10px] uppercase tracking-widest ${activeTab === 'visitas' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-50'}`}>Visitas</button>
+                            </div>
+                        </div>
+                        <button onClick={() => setIsLoggedIn(false)} className="text-[10px] font-black text-slate-300 hover:text-red-500 uppercase">Salir</button>
+                    </nav>
+
+                    <main className="flex-1 overflow-hidden p-8 bg-slate-50">
+                        {activeTab === 'clientes' && (
+                            <div className="max-w-7xl mx-auto h-full flex fl<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Mop | CRM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // CLIENTE SUPABASE
+        const _supabase = supabase.createClient('https://cfvevtimiwqqzsdxlahs.supabase.co', 'sb_publishable_O3Bupmu8GlC7dTe6PPx97Q_858sBek2');
+
+        const App = () => {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [activeTab, setActiveTab] = useState('clientes');
+            const [clients, setClients] = useState([]);
+            const [search, setSearch] = useState("");
+            const [loading, setLoading] = useState(false);
+
+            // CARGAR CLIENTES DESDE TU BASE DE DATOS
+            const fetchClients = async () => {
+                setLoading(true);
+                const { data } = await _supabase.from('clients').select('*').order('NOMBRE CLIENTE');
+                if (data) setClients(data);
+                setLoading(false);
+            };
+
+            useEffect(() => {
+                if (isLoggedIn) fetchClients();
+            }, [isLoggedIn]);
+
+            // TU FUNCIÓN DE IMPORTAR CSV ORIGINAL
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: async (results) => {
+                        await _supabase.from('clients').insert(results.data);
+                        fetchClients();
+                        alert("Clientes cargados");
+                    }
+                });
+            };
+
+            const handleLogin = (e) => { e.preventDefault(); setIsLoggedIn(true); };
+
+            if (!isLoggedIn) {
+                return (
+                    <div className="h-screen flex items-center justify-center bg-slate-900">
+                        <form onSubmit={handleLogin} className="bg-white p-10 rounded-[40px] shadow-2xl w-full max-w-sm">
+                            <h1 className="text-4xl font-black italic text-center mb-8">NEW MOP</h1>
+                            <input type="text" placeholder="Usuario" className="w-full p-4 mb-4 bg-slate-100 rounded-2xl outline-none font-bold" />
+                            <input type="password" placeholder="Contraseña" className="w-full p-4 mb-8 bg-slate-100 rounded-2xl outline-none font-bold" />
+                            <button className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black uppercase">Entrar</button>
+                        </form>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="flex flex-col h-screen">
+                    <nav className="bg-white border-b p-6 flex justify-between items-center shadow-sm">
+                        <div className="flex items-center gap-10">
+                            <h1 className="text-2xl font-black italic uppercase">NEW MOP</h1>
+                            <div className="flex gap-6">
+                                <button onClick={() => setActiveTab('dashboard')} className={`font-black text-xs uppercase tracking-widest ${activeTab === 'dashboard' ? 'text-blue-600' : 'text-slate-400'}`}>Dashboard</button>
+                                <button onClick={() => setActiveTab('clientes')} className={`font-black text-xs uppercase tracking-widest ${activeTab === 'clientes' ? 'text-blue-600' : 'text-slate-400'}`}>Clientes</button>
+                                <button onClick={() => setActiveTab('pedidos')} className={`font-black text-xs uppercase tracking-widest ${activeTab === 'pedidos' ? 'text-blue-600' : 'text-slate-400'}`}>Pedidos</button>
+                                <button onClick={() => setActiveTab('crm')} className={`font-black text-xs uppercase tracking-widest ${activeTab === 'crm' ? 'text-blue-600' : 'text-slate-400'}`}>CRM</button>
+                            </div>
+                        </div>
+                        <button onClick={() => setIsLoggedIn(false)} className="text-xs font-black text-slate-300 uppercase">Salir</button>
+                    </nav>
+
+                    <main className="flex-1 overflow-hidden p-8">
+                        {activeTab === 'clientes' && (
+                            <div className="h-full flex flex-col">
+                                <div className="flex justify-between items-center mb-8">
+                                    <h2 className="text-3xl font-black italic uppercase">Base de Datos</h2>
+                                    <div className="flex gap-4">
+                                        <input 
+                                            type="text" 
+                                            placeholder="Buscar cliente..." 
+                                            className="p-4 bg-white border rounded-2xl w-80 outline-none font-bold shadow-sm"
+                                            onChange={(e) => setSearch(e.target.value)}
+                                        />
+                                        <label className="bg-green-600 text-white px-6 py-4 rounded-2xl font-black text-xs uppercase cursor-pointer hover:bg-green-700 transition-all">
+                                            Importar CSV
+                                            <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-3 gap-6 pb-20">
+                                    {clients.filter(c => String(c['NOMBRE CLIENTE'] || "").toLowerCase().includes(search.toLowerCase())).map(c => (
+                                        <div key={c.id} className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100">
+                                            <div className="flex justify-between mb-4">
+                                                <span className="text-[10px] font-black bg-slate-900 text-white px-3 py-1 rounded-full italic uppercase">{c['Cod. Cliente']}</span>
+                                                <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">{c['Provincia']}</span>
+                                            </div>
+                                            <h3 className="text-xl font-black text-slate-800 uppercase mb-2 leading-tight">{c['NOMBRE CLIENTE']}</h3>
+                                            <p className="text-xs text-slate-400 font-bold mb-6">{c['Población']}</p>
+                                            <div className="bg-slate-50 p-5 rounded-3xl space-y-2 text-[11px] font-bold">
+                                                <p className="flex justify-between"><span className="text-slate-300">TEL:</span> {c['Teléfono']}</p>
+                                                <p className="flex justify-between truncate"><span className="text-slate-300">MAIL:</span> {c['e-mail']}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'dashboard' && <div className="p-20 text-center font-black text-slate-300 text-4xl uppercase italic opacity-20">Dashboard</div>}
+                        {activeTab === 'pedidos' && <div className="p-20 text-center font-black text-slate-300 text-4xl uppercase italic opacity-20">Pedidos</div>}
+                        {activeTab === 'crm' && <div className="p-20 text-center font-black text-slate-300 text-4xl uppercase italic opacity-20">CRM</div>}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>ex-col">
+                                <div className="flex justify-between items-center mb-8 shrink-0">
+                                    <h2 className="text-4xl font-black text-slate-900 tracking-tighter uppercase italic">Base de Datos</h2>
+                                    <div className="flex gap-4">
+                                        <input 
+                                            type="text" 
+                                            placeholder="Buscar cliente..." 
+                                            className="w-96 p-4 px-6 bg-white rounded-full border border-slate-200 outline-none font-bold text-sm shadow-sm"
+                                            onChange={(e) => setSearch(e.target.value)}
+                                        />
+                                        <label className="bg-green-600 text-white px-6 py-4 rounded-full font-black text-[10px] uppercase tracking-widest cursor-pointer hover:bg-green-700 shadow-lg flex items-center">
+                                            {importing ? "Cargando..." : "Importar CSV"}
+                                            <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
+                                        </label>
+                                        <button onClick={fetchData} className="bg-white p-4 rounded-full border border-slate-200 hover:bg-slate-50 shadow-sm font-bold text-lg">🔄</button>
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 overflow-y-auto custom-scrollbar pr-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {loading ? (
+                                        <div className="col-span-full text-center py-20 font-black text-slate-300 uppercase animate-pulse">Sincronizando...</div>
+                                    ) : filteredClients.map(c => (
+                                        <div key={c.id || Math.random()} className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100 hover:shadow-2xl transition-all">
+                                            <div className="flex justify-between items-start mb-6">
+                                                <div className="bg-slate-900 text-white text-[9px] px-3 py-1 rounded-full font-black uppercase italic">{c['Cod. Cliente'] || 'S/C'}</div>
+                                                <div className="text-blue-500 font-black text-[10px] uppercase tracking-widest">{c['Provincia'] || '---'}</div>
+                                            </div>
+                                            <h3 className="text-xl font-black text-slate-800 leading-tight uppercase mb-2 truncate">{c['NOMBRE CLIENTE']}</h3>
+                                            <p className="text-slate-400 font-bold text-xs mb-6 italic">{c['Población']}</p>
+                                            <div className="bg-slate-50 p-5 rounded-[30px] space-y-2 text-[11px] font-bold">
+                                                <div className="flex justify-between"><span className="text-slate-300 uppercase">Tel</span><span className="text-slate-700">{c['Teléfono'] || '---'}</span></div>
+                                                <div className="flex justify-between"><span className="text-slate-300 uppercase">Mail</span><span className="text-slate-700 truncate ml-4 italic">{c['e-mail'] || '---'}</span></div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                        {activeTab !== 'clientes' && <div className="h-full flex items-center justify-center font-black text-slate-200 uppercase tracking-widest italic">{activeTab} en construcción</div>}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
